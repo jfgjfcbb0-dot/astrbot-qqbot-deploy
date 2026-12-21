@@ -13,3 +13,5 @@ share/*
 *.log
 .DS_Store
 node_modules/
+.env
+data/

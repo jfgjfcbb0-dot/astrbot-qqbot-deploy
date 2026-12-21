@@ -14,7 +14,7 @@ services:
       - ./data/napcat:/app/.config/QQ
     environment:
       - WEBUI_TOKEN=${WEBUI_TOKEN:?set WEBUI_TOKEN}
-      - ACCOUNT=你的QQ号
+      - ACCOUNT=${QQ_ACCOUNT:?set QQ_ACCOUNT}
     ports:
       - "6099:6099"
 
