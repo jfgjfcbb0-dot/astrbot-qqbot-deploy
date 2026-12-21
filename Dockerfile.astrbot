@@ -1,0 +1,59 @@
+# syntax=docker/dockerfile:1.4
+# ============================================================
+# AstrBot 派生镜像 —— 分层优化版
+# 构建命令: DOCKER_BUILDKIT=1 docker compose build --progress=plain astrbot
+# ============================================================
+FROM docker.1ms.run/astrbot/astrbot:latest
+
+# ---------- 第 1 层：系统依赖（几乎不变，改了才重建）----------
+# 包含: Chromium 最小运行库 + 音频库 + 中文字体
+# --no-install-recommends 是为了在 3.8GiB 内存下不被 OOM kill
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        # --- Chromium / Playwright 最小依赖 ---
+        libnss3 \
+        libnspr4 \
+        libatk1.0-0 \
+        libatk-bridge2.0-0 \
+        libatspi2.0-0 \
+        libxcomposite1 \
+        libxdamage1 \
+        libxkbcommon0 \
+        libglib2.0-0 \
+        libpango-1.0-0 \
+        libcairo2 \
+        libcups2 \
+        libdrm2 \
+        libasound2 \
+        # --- 音频（点歌插件需要）---
+        libportaudio2 \
+        # --- 中文字体（避免网页截图/渲染乱码）---
+        fonts-noto-cjk \
+        fonts-noto-color-emoji && \
+    rm -rf /var/lib/apt/lists/*
+
+# ---------- 第 2 层：pip 包清单（改包列表才重建这层）----------
+# 把所有要装的 pip 包写在这里，不要直接写在 RUN 里
+COPY pip-packages.txt /tmp/pip-packages.txt
+
+# 用 BuildKit cache mount：pip 缓存跨构建复用，即使这层失效也不用重新下载
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir \
+        -i https://pypi.tuna.tsinghua.edu.cn/simple \
+        "numpy==1.26.4" \
+        "mcp>=1.8.0,<2" \
+        "chardet~=5.1.0" \
+        -r /tmp/pip-packages.txt
+
+# ---------- 第 3 层：Playwright Chromium（下载一次就缓存）----------
+# 用国内镜像下载，cache mount 让浏览器二进制跨构建复用
+ENV PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
+RUN --mount=type=cache,target=/root/.cache/ms-playwright \
+    playwright install chromium
+
+# ---------- 第 4 层：AstrBot 配置补丁（最常变，放最下面）----------
+# 把 web_search 默认关掉（tavily 没 key 会报错）
+# 注意：这是运行时配置，最终还是以 data/astrbot/cmd_config.json 为准
+RUN sed -i 's/"web_search": true/"web_search": false/g' /AstrBot/cmd_config.json 2>/dev/null || true
+
+WORKDIR /AstrBot

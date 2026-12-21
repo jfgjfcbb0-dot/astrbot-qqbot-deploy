@@ -1,0 +1,60 @@
+version: "3.8"
+
+services:
+  # ============================================================
+  # NapCat —— QQ 协议端
+  # ============================================================
+  napcat:
+    image: docker.1ms.run/mlikiowa/napcat-docker:v4.18.28
+    container_name: napcat
+    restart: always
+    networks:
+      - qqbot-net
+    volumes:
+      - ./data/napcat:/app/.config/QQ
+    environment:
+      - WEBUI_TOKEN=${WEBUI_TOKEN:?set WEBUI_TOKEN}
+      - ACCOUNT=你的QQ号
+    ports:
+      - "6099:6099"
+
+  # ============================================================
+  # AstrBot —— 机器人主程序（自建派生镜像）
+  # ============================================================
+  astrbot:
+    build:
+      context: .
+      dockerfile: Dockerfile.astrbot
+    image: qqbot-astrbot:numpy-sse2
+    container_name: astrbot
+    restart: always
+    networks:
+      - qqbot-net
+    volumes:
+      - ./data/astrbot:/AstrBot/data
+      # 把插件目录挂载出来，改插件不用重新构建镜像
+      - ./data/astrbot/plugins:/AstrBot/data/plugins
+    ports:
+      - "6185:6185"
+    environment:
+      # 限制 Python 内存，避免 OOM
+      - PYTHONUNBUFFERED=1
+      - PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright
+
+  # ============================================================
+  # SearXNG —— 自建搜索引擎（给 AstrBot 联网搜索用）
+  # ============================================================
+  searxng:
+    image: docker.1ms.run/searxng/searxng:latest
+    container_name: searxng
+    restart: always
+    networks:
+      - qqbot-net
+    volumes:
+      - ./data/searxng:/etc/searxng
+    ports:
+      - "8080:8080"
+
+networks:
+  qqbot-net:
+    driver: bridge

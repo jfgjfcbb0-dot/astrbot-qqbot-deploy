@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.class
+*.apk
+*.keystore
+*.idsig
+build/
+dist/
+tmp/*
+!tmp/.gitkeep
+share/*
+!share/.gitkeep
+*.log
+.DS_Store
+node_modules/
